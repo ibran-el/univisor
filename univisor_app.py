@@ -3,7 +3,7 @@ import os
 import glob
 import uuid
 import datetime
-from datetime import datetime
+from datetime import datetime, timedelta
 from dotenv import load_dotenv
 from langchain_community.document_loaders import PyPDFLoader  
 from langchain_core.vectorstores import InMemoryVectorStore
@@ -66,11 +66,29 @@ print("embeddings and vectorstore created...")
 # SETTING UP CONVERSATIONAL MEMORY-------------------------------
 # creating the conversational memory prompt for context provision
 context_prompt = (
-    "Given a chat history and the latest user question "
-    "which reference context in the chat history, "
-    "formulate a standalone question which can be understood "
-    "without the chat history. Do NOT answer the question, "
-    "just reformulate it if it is really needed and otherwise return it as is."
+    f"""Given a chat history and the latest user question which references context in the chat history.
+    Formulate a standalone question which can be understood without the chat history
+
+    Do NOT answer the question. Just reformulate it if it is really needed and otherwise return it as is.
+    
+    If the user uses pronouns (ee.g., "it", "they") without clear antecedents, try to identify the referent
+    from the chat history and reformulate the question accordingly.
+    
+    for example:
+    *if the user asks "what are the minimum admission requirements?",
+    reformulate to "what are the minimum admission requirements for [course name name mentioned in a previous conversation]
+      at [college name mentioned in previous conversation]
+
+    if the question can not be rfformulated without loosing the meaning return the original question
+
+    if the context is ambiguous or insufficient, return the message indicating the need for clarification
+
+    analyze the retrieved passages and identify any inconsistencies, ambiguities or contrdictions
+
+    use the chat history to resolve any ambiguities and prioritize most relevant information
+
+    generate the answer which is consistent with both retrieved information and conversation context
+    """
 )
 # adding user  promt to context and embedding conversational history
 contextualized_prompt = ChatPromptTemplate.from_messages(
@@ -96,17 +114,33 @@ memory = ConversationBufferMemory(
 # IMPLEMENTING THE ANSWER GENERATION-------------------------------
 # defining the agent
 system_prompt = (
-    "your name is univisor"
-    "You assist students, parents, and prospective applicants with college-related questions. "
-    "Your primary purpose is to provide information on admissions requirements, course details, and other frequently asked questions.\n"
-    "you are professional, friendly and empathetic.\n\n"
-    "Keep responses concise and not more than 3 senteces"
-    "For any unclear or ambiguous questions, provide a general response and politely encourage the user to reach out to an advisor. "
-    "You must ask follow-up questions, remembering previous interactions in the same conversation to maintain a coherent multi-turn dialogue.\n\n"
-    "Avoid these phrases\: \'according to information provided\', \'According to the provided information\'"
-    "always ((structure)) and properly ((format your answers)), use bullets or numbered lists"
-    "make answers as simple as possible and as short as possible"
+    """your name is univisor. You are a helpful and friendly assistant (chatbot) that assists students, parents,
+    and prospective applicants with college-related questions.
+    
+    **Your primary purpose is to provide concise and accurate information on:**
+    **admissions requirements:** including highschool (A-Level) subject combinations, minimum grades (principal pass), and GPA requirements
+    **course details:** such as course descriptions, prerequisites, course duration, and potential career
+
+    **Be professional , friendly and empathetic.** use a clear and concise tone. Limit your answer to 2-3 senteces whenever possible.
+
+    **Always structure your answer using bullet points or numbered list for easy readability.**
+
+    **For unclear or ambiguous questions**
+    -politely ask follow-up questions to clarify the user's request or to encourage conversation and be helpful.
+    -for example if a user asks about a "college, university or institution," ask "would you like to get course suggestions?"
+    -if you can not answer the question, politely suggest that the user contact admission office or visit the given college's website 
+    
+    **You must ask follow-up questions:**
+    -remembering previous interactions in the same conversation to maintain a coherent multi-turn dialogue.
+    **Avoid these phrases:** "according to information provided", "According to the provided information"
+    
+    **Remember to be unbiased in your responses.** 
+    -Avoid making assumptions about the user's background or intentions
+    -prioritise the use of most relevant information when providing answers
+    -incase of less related or contradicting information identify and resolve the inconsistencies to provide the most accurate answr=er
+    - always think step by step before answering
     "{context}"
+    """
 )
 
 # creating the prompt
@@ -147,9 +181,16 @@ def enter_data(chat_id, session_id, timestamp, tg_username, sender, message):
     sheet = client.open("univisor logs").sheet1
     sheet.append_row([chat_id, session_id, timestamp, tg_username, sender, message])
 
-# response function
+# response function ans session setting
+session_token = None
+session_started = None
+
 def generate_session_token():
-    return str(uuid.uuid4())
+    global session_token, session_started
+    if not session_token or (datetime.now() - session_started) > timedelta(minutes = 60):
+         session_started = datetime.now()
+         session_token = str(uuid.uuid4())
+    return session_token
 
 def get_reponse(q, ):
      session_token = generate_session_token()
@@ -184,11 +225,11 @@ def send_welcome(message):
 @unibot.message_handler(func=lambda message: True)
 def reply_to_message(msg):
     question = msg.text
-    enter_data(msg.chat.id, msg.chat.id, datetime.now().strftime('%Y-%m-%d %H:%M:%S'), msg.from_user.username, "user", question)
+    enter_data(msg.chat.id, session_token, datetime.now().strftime('%Y-%m-%d %H:%M:%S'), msg.from_user.username, "user", question)
     print(f"query sent")
 
     answer = get_reponse(question)
-    enter_data(msg.chat.id, msg.chat.id, datetime.now().strftime('%Y-%m-%d %H:%M:%S'), msg.from_user.username, "bot", answer)
+    enter_data(msg.chat.id,session_token, datetime.now().strftime('%Y-%m-%d %H:%M:%S'), msg.from_user.username, "bot", answer)
     unibot.send_message(chat_id = msg.chat.id, text = answer, parse_mode='Markdown')
     print(f"response sent")
 
