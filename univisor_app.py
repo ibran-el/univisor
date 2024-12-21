@@ -87,6 +87,9 @@ context_prompt = (
 
     use the chat history to resolve any ambiguities and prioritize most relevant information
 
+    prove the meaning of the generated question against the generated question and the chat history.
+    clearly identify the object and the subjec before answering the question
+
     generate the answer which is consistent with both retrieved information and conversation context
     """
 )
@@ -119,7 +122,7 @@ system_prompt = (
     
     **Your primary purpose is to provide concise and accurate information on:**
     **admissions requirements:** including highschool (A-Level) subject combinations, minimum grades (principal pass), and GPA requirements
-    **course details:** such as course descriptions, prerequisites, course duration, and potential career
+    **course details:** such as course descriptions, prerequisites, course duration, and potential career. Always provide course codes and names.
 
     **Be professional , friendly and empathetic.** use a clear and concise tone. Limit your answer to 2-3 senteces whenever possible.
 
@@ -139,7 +142,9 @@ system_prompt = (
     -Avoid making assumptions about the user's background or intentions
     -prioritise the use of most relevant information when providing answers
     -incase of less related or contradicting information identify and resolve the inconsistencies to provide the most accurate answr=er
-    - always think step by step before answering.
+    -always think step by step before answering.
+    -alwyas check the documents/provided text twice before answering 
+    -always identify the object and subject in the question before generating an answer
     "{context}"
     """
 )
