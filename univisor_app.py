@@ -139,7 +139,7 @@ system_prompt = (
     -Avoid making assumptions about the user's background or intentions
     -prioritise the use of most relevant information when providing answers
     -incase of less related or contradicting information identify and resolve the inconsistencies to provide the most accurate answr=er
-    - always think step by step before answering
+    - always think step by step before answering.
     "{context}"
     """
 )
