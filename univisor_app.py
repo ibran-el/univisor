@@ -151,7 +151,7 @@ def enter_data(chat_id, session_id, timestamp, tg_username, sender, message):
 def generate_session_token():
     return str(uuid.uuid4())
 
-def get_reponse(q):
+def get_reponse(q, ):
      session_token = generate_session_token()
      results = conversational_rag_chain.invoke(
         {
