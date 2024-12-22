@@ -184,10 +184,10 @@ conversational_rag_chain = RunnableWithMessageHistory(
 
 
 # google sheets db data entry
-def enter_data(chat_id, session_id, timestamp, tg_username, sender, message):
+def enter_data(chat_id, session_id, timestamp, name, tg_username, sender, message):
     client = gsheets_db.gspread.authorize(gsheets_db.creds)
     sheet = client.open("univisor logs").sheet1
-    sheet.append_row([chat_id, session_id, timestamp, tg_username, sender, message])
+    sheet.append_row([chat_id, session_id, timestamp, name, tg_username, sender, message])
 
 # response function ans session setting
 session_token = None
