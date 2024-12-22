@@ -191,24 +191,23 @@ def enter_data(chat_id, session_id, timestamp, tg_username, sender, message):
 session_token = None
 session_started = None
 
-def generate_session_token():
+def generate_session_token(chat_id):
     global session_token, session_started
     if not session_token or (datetime.now() - session_started) > timedelta(minutes = 60):
          session_started = datetime.now()
-         session_token = str(uuid.uuid4())
+         session_token = f"{chat_id}_" + str(uuid.uuid4())
     return session_token
 
-def get_reponse(q, ):
-     session_token = generate_session_token()
-     results = conversational_rag_chain.invoke(
-        {
-            "input": f"{q}"
-        },
-        config={
-             "configurable": {
-                  "session_id": session_token}},) # constructs a key in `store`.
-    
-     return results['answer']
+def get_reponse(q, session_tkn):
+    results = conversational_rag_chain.invoke(
+    {
+        "input": f"{q}"
+    },
+    config={
+            "configurable": {
+                "session_id": session_tkn}},) # constructs a key in `store`.
+
+    return results['answer']
     
 print("configuaration done")
 
@@ -220,7 +219,8 @@ unibot = telebot.TeleBot(token)
 def send_welcome(message):
 	name = message.from_user.first_name
 	unibot.reply_to(message, 
-        f""" Hello there {name}! 👋 I'm your UDSM Admission Assistant. Feel free to ask me anything about admissions to the University of Dar es Salaam. I can help you with:
+        f""" Hello there {name}! 👋 I'm your UDSM Admission Assistant. Feel free to ask me anything about admissions.
+        **I can help you with:**
         * Understanding admission requirements
         * Finding suitable courses based on your    qualifications
         * Getting clear and easy-to-understand    explanations
@@ -230,12 +230,22 @@ def send_welcome(message):
      
 @unibot.message_handler(func=lambda message: True)
 def reply_to_message(msg):
+    name = msg.from_user.first_name + " " + msg.from_user.last_name
     question = msg.text
-    enter_data(msg.chat.id, session_token, datetime.now().strftime('%Y-%m-%d %H:%M:%S'), msg.from_user.username, "user", question)
+    session_token = generate_session_token(msg.chat.id)
+
+    enter_data(
+        msg.chat.id, session_token,
+        datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+        name, msg.from_user.username, "user", question)
     print(f"query sent")
 
-    answer = get_reponse(question)
-    enter_data(msg.chat.id,session_token, datetime.now().strftime('%Y-%m-%d %H:%M:%S'), msg.from_user.username, "bot", answer)
+    answer = get_reponse(question, session_token)
+
+    enter_data(
+        msg.chat.id, session_token,
+        datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+        name, msg.from_user.username, "bot", answer)
     unibot.send_message(chat_id = msg.chat.id, text = answer, parse_mode='Markdown')
     print(f"response sent")
 
